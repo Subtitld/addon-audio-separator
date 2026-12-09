@@ -10,7 +10,7 @@ __pycache__/
 .pytest_cache/
 
 # Models cached during local testing
-models/
+/models/
 *.onnx
 *.ckpt
 *.pth
@@ -29,3 +29,7 @@ Thumbs.db
 # Releases
 *.zip
 *.zip.sha256
+
+# Haiku archive staging
+release-staging-haiku/
+.ruff_cache/

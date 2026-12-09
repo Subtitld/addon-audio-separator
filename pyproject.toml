@@ -1,0 +1,35 @@
+# The Haiku build of the add-on (audio_separator_haiku/): what
+# tools/build_haiku.py packs, and its tests. The other platforms' build is
+# audio_separator_addon.py, frozen by audio-separator-addon.spec in the
+# release workflow, which does not use this file.
+
+[build-system]
+requires = ["setuptools>=64", "wheel"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "subtitld-addon-audio-separator-haiku"
+version = "26.12.1"
+description = "Subtitld add-on, Haiku build: the voice and the background of a video, separated by BS-RoFormer through audio.cpp"
+readme = "README.md"
+license = { text = "MIT" }
+authors = [{ name = "Subtitld", email = "jbopen@gmail.com" }]
+requires-python = ">=3.10"
+
+# The model runs in audio.cpp, built by tools/build_native.py into
+# build/assets/ and loaded with ctypes; the sound is read and written by the
+# host's ffmpeg; the download uses the standard library. Nothing else is needed.
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.4"]
+
+[project.scripts]
+audio-separator-addon = "audio_separator_haiku.__main__:main"
+
+[tool.setuptools]
+packages = ["audio_separator_haiku"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+markers = ["weights: needs the model's weights and audio.cpp (built by tools/build_native.py)"]
