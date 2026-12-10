@@ -34,7 +34,7 @@ logging.basicConfig(stream=sys.stderr, level=logging.INFO,
 
 PROTOCOL = 1
 ADDON_ID = 'audio-separator'
-VERSION = '0.0.5'
+VERSION = '26.12.1'
 
 # Host (`audioengine.py`) hard-requires 48 kHz audio: any cached stem
 # that round-trips through it must match or it raises

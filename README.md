@@ -42,7 +42,42 @@ Models live in
 (or platform equivalent) and are downloaded on first use.
 `AUDIO_SEPARATOR_MODEL_DIR=...` overrides the location.
 
+## On Haiku
+
+Haiku has no PyTorch, so there the add-on is a different build with one
+model: **BS-RoFormer** (ep368, 8-bit, ~165 MB), run by
+[audio.cpp](https://github.com/0xShug0/audio.cpp) on the CPU, on HaikuPorts'
+Python 3.14 (`audio_separator_haiku/`). It splits the voice from everything
+else, like the 2-stem models above.
+
+- **Separation model**: whichever model is chosen, the Haiku build separates
+  with BS-RoFormer, and says so in the add-on's log. The choices stay as they
+  are for the other platforms.
+- **Inference device**: ignored; audio.cpp runs on the CPU.
+- **Output format**: FLAC, WAV or MP3, as elsewhere.
+
+The model downloads on the first separation from
+[audio-cpp/audio.cpp-gguf](https://huggingface.co/audio-cpp/audio.cpp-gguf)
+at a pinned revision, checked by sha256, into Subtitld's model cache
+(`<models>/audio-separator/BS-RoFormer-ep368-GGUF/`). It is listed there
+under Apache-2.0; see `THIRD_PARTY_LICENSES/models/README.md`.
+
+It is **slow**: BS-RoFormer on a CPU takes many times as long as the sound
+plays. On an Intel Core i7-13700T (8 threads, the computer busy with other
+work) a 3-minute film excerpt took 66 minutes, with at most 2.8 GB of memory.
+To keep that within reach, audio.cpp runs it with 2 overlapping windows
+instead of its default 4 (a third of the time; the voice matched the
+default's to a waveform cosine of 0.99994 on a film excerpt).
+
+The sound goes through in 30-second pieces (a cancel stops between two of
+them), so memory stays the same whatever the length of the video: about
+2.8 GB, most of it the model's working memory for one 8-second window, plus
+the weights widened to 32 bits (680 MB). audio.cpp has no setting to make
+that smaller; a Haiku computer needs about 3 GB free.
+
 ## Building
+
+The Linux, macOS and Windows zips are built by the release workflow:
 
 ```bash
 pip install pyinstaller
@@ -50,8 +85,18 @@ pip install torch --extra-index-url https://download.pytorch.org/whl/cpu
 pip install "audio-separator[cpu]>=0.17,<1.0" platformdirs
 pyinstaller audio-separator-addon.spec --distpath dist/
 cd dist/audio-separator-addon
-zip -r ../audio-separator-0.0.4-linux-x86_64.zip . ../../manifest.json ../../LICENSE ../../README.md
+zip -r ../audio-separator-26.12.1-linux-x86_64.zip . ../../manifest.json ../../LICENSE ../../README.md
 ```
+
+The Haiku zip is built on Haiku and attached to the release by hand:
+
+```bash
+python3.14 tools/build_native.py   # audio.cpp, with tools/patches/haiku/0001-0004
+python3.14 tools/build_haiku.py    # audio-separator-26.12.1-haiku-x86_64.zip
+```
+
+Its tests run anywhere audio.cpp builds (`python tools/build_native.py`,
+then `python -m pytest`, with ffmpeg on PATH).
 
 ## Output contract
 
@@ -86,3 +131,7 @@ match.
 Wrapper code: MIT. python-audio-separator: MIT. Individual model
 weights have their own licenses — check each model's card on
 HuggingFace before commercial use.
+
+Haiku build: audio.cpp is Apache-2.0, with ggml, cJSON and libyaml (MIT)
+compiled in; the BS-RoFormer weights are listed under Apache-2.0. The notices
+ship in the Haiku zip's `THIRD_PARTY_LICENSES/`.
