@@ -140,6 +140,8 @@ jobs:
                   except Exception: pass
           print('frame:', (line or '').strip())
           if not line:
+              print('exit code:', proc.returncode)
+              print('stderr:', proc.stderr.read()[-4000:])
               sys.exit('no hello frame received within 60 s')
           frame = json.loads(line)
           assert frame.get('type') == 'hello', frame
