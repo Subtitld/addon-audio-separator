@@ -71,6 +71,9 @@ jobs:
           # don't depend on the full HF-hub stack, so this is the only
           # extra pin needed.
           pip install platformdirs
+          # torch asks for setuptools>=77; 84's pkg_resources lacks NullProvider,
+          # which PyInstaller's pkg_resources runtime hook needs at start-up.
+          pip install "setuptools>=77,<81"
 
           # ----------------------------------------------------------------
           # Linux-only: kill the CUDA bloat.
