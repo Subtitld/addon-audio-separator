@@ -9,7 +9,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "subtitld-addon-audio-separator-haiku"
-version = "26.12.1"
+version = "26.12.2"
 description = "Subtitld add-on, Haiku build: the voice and the background of a video, separated by BS-RoFormer through audio.cpp"
 readme = "README.md"
 license = { text = "MIT" }

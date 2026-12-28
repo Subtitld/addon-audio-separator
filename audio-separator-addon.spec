@@ -1,7 +1,7 @@
 # PyInstaller spec for the audio-separator add-on.
 # Build with: pyinstaller audio-separator-addon.spec --distpath dist/
 
-from PyInstaller.utils.hooks import collect_data_files, collect_submodules
+from PyInstaller.utils.hooks import collect_data_files, collect_dynamic_libs, collect_submodules
 
 
 def _safe_collect(fn, name):
@@ -50,12 +50,20 @@ datas = (
     + [('manifest.json', '.')]
 )
 
+# torchvision's compiled operators, which it loads by path and PyInstaller's
+# own hook knows only as `_C`: since 0.29 they are `_C_stable`, and a freeze
+# without them loads no model ("operator torchvision::nms does not exist").
+# Every library of the package, whatever the next name is.
+binaries = collect_dynamic_libs('torchvision', search_patterns=['*.so', '*.so.*', '*.dylib', '*.pyd', '*.dll'])
+if not any('_C' in source for source, _folder in binaries):
+    raise SystemExit("FATAL: torchvision's compiled operators (_C*) were not found")
+
 block_cipher = None
 
 a = Analysis(
     ['audio_separator_addon.py'],
     pathex=[],
-    binaries=[],
+    binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,
     hookspath=[],

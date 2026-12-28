@@ -85,14 +85,14 @@ pip install torch --extra-index-url https://download.pytorch.org/whl/cpu
 pip install "audio-separator[cpu]>=0.17,<1.0" platformdirs
 pyinstaller audio-separator-addon.spec --distpath dist/
 cd dist/audio-separator-addon
-zip -r ../audio-separator-26.12.1-linux-x86_64.zip . ../../manifest.json ../../LICENSE ../../README.md
+zip -r ../audio-separator-26.12.2-linux-x86_64.zip . ../../manifest.json ../../LICENSE ../../README.md
 ```
 
 The Haiku zip is built on Haiku and attached to the release by hand:
 
 ```bash
 python3.14 tools/build_native.py   # audio.cpp, with tools/patches/haiku/0001-0004
-python3.14 tools/build_haiku.py    # audio-separator-26.12.1-haiku-x86_64.zip
+python3.14 tools/build_haiku.py    # audio-separator-26.12.2-haiku-x86_64.zip
 ```
 
 Its tests run anywhere audio.cpp builds (`python tools/build_native.py`,

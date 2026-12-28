@@ -108,50 +108,33 @@ jobs:
       - name: Build add-on bundle
         run: pyinstaller audio-separator-addon.spec --distpath dist/
 
-      - name: Smoke test frozen binary (hello frame)
+      # ffmpeg, which the add-on finds on PATH as it does the host's: a build
+      # for each runner, in a folder of its own so the freeze has none of it.
+      - name: Get ffmpeg for the smoke test
         shell: bash
         run: |
-          set -e
-          BIN_DIR="dist/audio-separator-addon"
-          BIN_NAME="audio-separator-addon"
-          if [ "$RUNNER_OS" = "Windows" ]; then BIN_NAME="${BIN_NAME}.exe"; fi
-          BIN="$BIN_DIR/$BIN_NAME"
-          # Drive the binary from Python rather than the shell pipeline:
-          # macOS runners don't have GNU `timeout` on PATH, and Python's
-          # threading.Timer watchdog is portable across all three OS
-          # runners. The wrapper writes its hello frame immediately on
-          # startup; one line + EOF on stdin makes it exit cleanly.
-          python - "$BIN" <<'PY'
-          import json, subprocess, sys, threading
-          proc = subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE,
-                                  stdout=subprocess.PIPE, stderr=subprocess.PIPE,
-                                  text=True)
-          def watchdog():
-              try: proc.kill()
-              except Exception: pass
-          timer = threading.Timer(60.0, watchdog); timer.start()
-          try:
-              proc.stdin.close()
-              line = proc.stdout.readline()
-          finally:
-              timer.cancel()
-              try: proc.terminate()
-              except Exception: pass
-              try: proc.wait(timeout=10)
-              except Exception:
-                  try: proc.kill()
-                  except Exception: pass
-          print('frame:', (line or '').strip())
-          if not line:
-              print('exit code:', proc.returncode)
-              print('stderr:', proc.stderr.read()[-4000:])
-              sys.exit('no hello frame received within 60 s')
-          frame = json.loads(line)
-          assert frame.get('type') == 'hello', frame
-          assert frame.get('addon') == 'audio-separator', frame
-          caps = frame.get('capabilities') or []
-          assert any(c.get('task') == 'audio.separate' for c in caps), caps
+          python -m venv "$RUNNER_TEMP/ff"
+          PY="$RUNNER_TEMP/ff/bin/python"
+          if [ "$RUNNER_OS" = "Windows" ]; then PY="$RUNNER_TEMP/ff/Scripts/python.exe"; fi
+          "$PY" -m pip install --quiet imageio-ffmpeg
+          "$PY" - <<'PY'
+          import os, shutil, imageio_ffmpeg
+          folder = os.path.join(os.environ['RUNNER_TEMP'], 'ffmpeg-bin')
+          os.makedirs(folder, exist_ok=True)
+          name = 'ffmpeg.exe' if os.name == 'nt' else 'ffmpeg'
+          shutil.copy2(imageio_ffmpeg.get_ffmpeg_exe(), os.path.join(folder, name))
+          with open(os.environ['GITHUB_PATH'], 'a', encoding='utf-8') as path_file:
+              path_file.write(folder + '\n')
           PY
+
+      # A real separation, not the hello alone: 26.12.1 said hello and could
+      # load no model.
+      - name: Smoke test the frozen binary (a real separation)
+        shell: bash
+        run: |
+          BIN="dist/audio-separator-addon/audio-separator-addon"
+          if [ "$RUNNER_OS" = "Windows" ]; then BIN="${BIN}.exe"; fi
+          python tools/smoke_test.py "$BIN"
 
       - name: Pack zip
         id: pack

@@ -1,7 +1,7 @@
 {
   "manifest_version": 1,
   "id": "audio-separator",
-  "version": "26.12.1",
+  "version": "26.12.2",
   "display_name": "audio-separator (UVR / MDX / Demucs)",
   "summary": "High-quality vocal/music separation using UVR, MDX-Net, and Demucs models. Quality > the built-in ffmpeg mid/side trick at the cost of a one-shot model download (~50–500 MB) and a few seconds of inference per minute. On Haiku it separates with BS-RoFormer through audio.cpp, on the CPU: a 165 MB model downloaded on first use, about 3 GB of memory, and many times as long as the video plays.",
   "author": "Subtitld add-on team",

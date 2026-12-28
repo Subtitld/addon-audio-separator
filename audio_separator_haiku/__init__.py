@@ -10,6 +10,6 @@ add-on is this package: BS-RoFormer run by audio.cpp, on HaikuPorts' Python
 (`python -m audio_separator_haiku`), which is how it is tested.
 """
 
-__version__ = '26.12.1'
+__version__ = '26.12.2'
 ADDON_ID = 'audio-separator'
 PROTOCOL_VERSION = 1

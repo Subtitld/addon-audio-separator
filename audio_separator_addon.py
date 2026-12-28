@@ -34,7 +34,7 @@ logging.basicConfig(stream=sys.stderr, level=logging.INFO,
 
 PROTOCOL = 1
 ADDON_ID = 'audio-separator'
-VERSION = '26.12.1'
+VERSION = '26.12.2'
 
 # Host (`audioengine.py`) hard-requires 48 kHz audio: any cached stem
 # that round-trips through it must match or it raises
@@ -73,13 +73,16 @@ def write_frame(frame: dict) -> None:
 
 
 def emit_progress(rid, value, message=''):
+    # `value` and `message`, like an error's `code` and `message`, are fields
+    # of the frame itself: only a result has its own under `data`. The host
+    # read "[internal]" and nothing more of an error written there.
     write_frame({'id': rid, 'type': 'progress',
-                 'data': {'value': max(0.0, min(1.0, float(value))), 'message': message}})
+                 'value': max(0.0, min(1.0, float(value))), 'message': message})
 
 
 def emit_error(rid, code, message, retryable=False):
     write_frame({'id': rid, 'type': 'error',
-                 'data': {'code': code, 'message': message, 'retryable': retryable}})
+                 'code': code, 'message': message, 'retryable': retryable})
 
 
 def emit_result(rid, data):
