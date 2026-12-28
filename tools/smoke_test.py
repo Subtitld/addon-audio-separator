@@ -25,7 +25,7 @@ import wave
 from pathlib import Path
 
 SECONDS = 8
-TIMEOUT = 900       # a runner's first model load and download take their time
+TIMEOUT = 600       # a runner's first model load and download take their time
 
 
 def make_video(path: Path) -> None:
@@ -57,13 +57,14 @@ def main() -> int:
     # A name of the kind videos have: spaces, brackets, letters not ASCII.
     video = work / 'Vídeo： short [x].mkv'
     make_video(video)
+    out = work / 'saída：'        # back in the answer: its text has to be UTF-8 too
     log = open(work / 'log.txt', 'wb')
     proc = subprocess.Popen([sys.argv[1]], stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=log, env=env)
     timer = threading.Timer(TIMEOUT, proc.kill)
     timer.start()
 
     def send(frame: dict) -> None:
-        proc.stdin.write((json.dumps(frame) + '\n').encode('utf-8'))
+        proc.stdin.write((json.dumps(frame, ensure_ascii=False) + '\n').encode('utf-8'))
         proc.stdin.flush()
 
     def answer(rid: str) -> dict:
@@ -83,11 +84,11 @@ def main() -> int:
         assert any(c.get('task') == 'audio.separate' for c in hello.get('capabilities') or []), hello
         send({'type': 'ready'})
         send({'id': 'missing', 'type': 'audio.separate',
-              'params': {'input_path': str(work / 'none.mkv'), 'output_dir': str(work / 'out')}})
+              'params': {'input_path': str(work / 'none.mkv'), 'output_dir': str(out)}})
         error = answer('missing')
         assert (error['type'], error.get('code')) == ('error', 'bad_params') and error.get('message'), error
         send({'id': 'one', 'type': 'audio.separate',
-              'params': {'input_path': str(video), 'output_dir': str(work / 'out'),
+              'params': {'input_path': str(video), 'output_dir': str(out),
                          'options': {'output_format': 'WAV'}}})
         result = answer('one')
         assert result['type'] == 'result', result

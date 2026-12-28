@@ -63,13 +63,41 @@ _VOCALS_CHANNELS = 1
 # Wire helpers
 # ---------------------------------------------------------------------------
 _write_lock = threading.Lock()
+_proto_in = None
+_proto_out = None
+
+
+def _claim_protocol_stdio() -> None:
+    """Give the protocol the real stdin/stdout alone, at the fd level.
+
+    On Windows, a library that looks at stdin as it loads waits for as long
+    as another thread is reading that pipe: the main loop reads it while a
+    request's thread imports torch, and the separation never started. It
+    also keeps a stray print out of the protocol. The frames are UTF-8
+    whatever the system's own encoding is.
+    """
+    global _proto_in, _proto_out
+    try:
+        sys.stdout.flush()
+        in_fd, out_fd = os.dup(0), os.dup(1)
+        devnull = os.open(os.devnull, os.O_RDONLY)
+        try:
+            os.dup2(devnull, 0)
+        finally:
+            os.close(devnull)
+        os.dup2(2, 1)
+        _proto_in, _proto_out = os.fdopen(in_fd, 'rb'), os.fdopen(out_fd, 'wb')
+    except (OSError, ValueError, AttributeError):
+        _proto_in, _proto_out = sys.stdin.buffer, sys.stdout.buffer
+    sys.stdin = open(os.devnull, encoding='utf-8')
+    sys.stdout = sys.stderr
 
 
 def write_frame(frame: dict) -> None:
-    line = json.dumps(frame, ensure_ascii=False)
+    line = json.dumps(frame, ensure_ascii=False) + '\n'
     with _write_lock:
-        sys.stdout.write(line + '\n')
-        sys.stdout.flush()
+        _proto_out.write(line.encode('utf-8'))
+        _proto_out.flush()
 
 
 def emit_progress(rid, value, message=''):
@@ -241,7 +269,8 @@ def _prepare_input_audio(input_path: str, work_dir: str) -> tuple[str, str | Non
         '-acodec', 'pcm_s16le',
         temp_path,
     ]
-    rc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    rc = subprocess.run(cmd, stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if rc.returncode != 0:
         raise RuntimeError(
             f'ffmpeg decode failed: '
@@ -280,7 +309,8 @@ def _mix_to_single_track(stems: list[str], output_path: str,
         '-ac', str(channels),
         output_path,
     ]
-    rc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    rc = subprocess.run(cmd, stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if rc.returncode != 0:
         raise RuntimeError(
             f'ffmpeg amix failed: '
@@ -325,7 +355,8 @@ def _normalize_to_host_format(path: str, channels: int) -> str:
         '-ac', str(channels),
         temp_path,
     ]
-    rc = subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
+    rc = subprocess.run(cmd, stdin=subprocess.DEVNULL,
+                        stdout=subprocess.DEVNULL, stderr=subprocess.PIPE)
     if rc.returncode != 0:
         # Best-effort cleanup of the partial temp before surfacing the
         # error — leaving stray `._normalize.flac` files in the cache
@@ -509,6 +540,7 @@ def main() -> int:
                           or config_defaults.get('output_format', 'FLAC')),
     }
 
+    _claim_protocol_stdio()
     write_frame({
         'type': 'hello',
         'protocol': PROTOCOL,
@@ -519,13 +551,13 @@ def main() -> int:
         ],
     })
 
-    for raw_line in sys.stdin:
+    for raw_line in _proto_in:
         raw_line = raw_line.strip()
         if not raw_line:
             continue
         try:
             frame = json.loads(raw_line)
-        except json.JSONDecodeError:
+        except ValueError:        # not JSON, or not UTF-8
             continue
 
         ftype = frame.get('type')
